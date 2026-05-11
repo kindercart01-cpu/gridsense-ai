@@ -1,98 +1,91 @@
-# GridSense AI — Institutional Trading Analytics
+# GridSense AI Gold — XAU/USD Professional Trading Dashboard
 
-> AI-powered forex and gold market analytics platform with real-time TradingView data, multi-timeframe analysis, smart grid detection, and institutional-grade signals.
+> Real-time Gold (XAU/USD) trading dashboard with AI-powered signals, live TradingView charts, technical analysis, market structure tracking, and session intelligence.
 
-![GridSense AI](https://img.shields.io/badge/GridSense-AI-blue?style=for-the-badge)
-![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react)
-![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite)
-![Vercel](https://img.shields.io/badge/Deployed-Vercel-000?style=flat-square&logo=vercel)
+## 🚀 Features
 
-## 🔗 Live Demo
+- **Live Gold Price** — Real-time XAU/USD price via currency API + TradingView ticker
+- **Advanced Chart** — Full TradingView chart with multi-timeframe support (1m, 5m, 15m, 1H, 4H)
+- **Technical Analysis** — Live RSI, MACD, EMA indicators via TradingView widget
+- **AI Signal Engine** — Pre-calculated buy/sell setups with entry, SL, TP1, TP2, and R:R
+- **Market Structure** — Trend direction, BOS, liquidity zones, order blocks, FVG tracking
+- **Market Heatmap** — Bull/bear pressure, volume imbalance, momentum visualization
+- **Session Analysis** — Asian/London/New York session tracking with volatility profiles
+- **Gold Sentiment** — Fear & Greed style gauge with session-based sentiment
+- **Economic News** — Live TradingView gold news feed
+- **Alert System** — Browser notification support
+- **Responsive Design** — Desktop, tablet, and mobile optimized
+- **Premium Dark Theme** — Gold-accented glassmorphism design
 
-**https://gridsense-ai-alpha.vercel.app**
+## 📦 Tech Stack
 
-## Features
+- **React 19** + **Vite 8** — Fast development and build
+- **TradingView Widgets** — Chart, Technical Analysis, Timeline, Ticker
+- **fawazahmed0/currency-api** — Free real-time gold price data
+- **Vanilla CSS** — Custom design system with CSS variables
 
-- **Live TradingView Charts** — Real-time candlestick charts with RSI & MACD
-- **Multi-Timeframe Analysis** — 5M, 15M, 1H, 4H, Daily signals
-- **AI Grid Detection** — Institutional order blocks, BOS/CHOCH, smart money tracking
-- **Smart Alerts** — Browser notifications + sound alerts for high-probability setups
-- **Gold Strategy Intelligence** — XAUUSD-specific scalp, breakout & reversal detection
-- **Market Heatmap** — Live performance across all pairs
-- **Risk/Reward Calculator** — Auto-populated from AI analysis
-- **Signal Strength Meter** — Visual confidence display with breakout probability
-
-## Supported Instruments
-
-| Pair | Type |
-|------|------|
-| XAUUSD | Gold |
-| EURUSD | Forex |
-| GBPUSD | Forex |
-| USDJPY | Forex |
-| BTCUSD | Crypto |
-
-## Tech Stack
-
-- **Frontend**: React 19 + Vite 8
-- **Charts**: TradingView Advanced Chart Widget
-- **AI Engine**: Custom JavaScript technical analysis (RSI, EMA, market structure)
-- **Styling**: Vanilla CSS with glassmorphism design system
-- **Hosting**: Vercel (global CDN, HTTPS, auto-scaling)
-
-## Getting Started
+## 🛠️ Setup
 
 ```bash
 # Install dependencies
 npm install
 
-# Start development server
+# Run development server
 npm run dev
 
 # Build for production
 npm run build
-
-# Deploy to Vercel
-vercel deploy --prod
 ```
 
-## Project Structure
+## 🌐 Deploy on Vercel
 
-```
-gridsense-ai/
-├── src/
-│   ├── components/
-│   │   ├── AlertsPanel.jsx
-│   │   ├── AnalyticsPanel.jsx
-│   │   ├── GoldStrategy.jsx
-│   │   ├── HeatmapPanel.jsx
-│   │   ├── PopupNotification.jsx
-│   │   ├── RiskRewardCalc.jsx
-│   │   ├── SignalMeter.jsx
-│   │   ├── SignalTable.jsx
-│   │   ├── StatsBar.jsx
-│   │   └── TradingViewChart.jsx
-│   ├── App.jsx
-│   ├── engine.js          # AI analysis engine
-│   ├── index.css           # Design system
-│   └── main.jsx
-├── index.html
-├── package.json
-└── vite.config.js
+```bash
+# Install Vercel CLI
+npm i -g vercel
+
+# Deploy
+vercel --prod
 ```
 
-## Deployment
+No environment variables required — all APIs used are free and public.
 
-Deployed on **Vercel** with:
-- ✅ Automatic HTTPS
-- ✅ Global CDN (edge network)
-- ✅ Zero-downtime deploys
-- ✅ Mobile responsive (iPhone, iPad, Android, Desktop)
+## 📁 Project Structure
 
-## Author
+```
+src/
+├── App.jsx                    # Main app with scrollable layout
+├── engine.js                  # Gold analysis engine
+├── main.jsx                   # Entry point
+├── index.css                  # Complete design system
+├── services/
+│   └── goldDataService.js     # Real-time price fetching
+└── components/
+    ├── HeroSection.jsx        # Live price + session + metrics
+    ├── GoldTicker.jsx         # TradingView real-time ticker
+    ├── TradingViewChart.jsx   # Advanced chart widget
+    ├── IndicatorsPanel.jsx    # Technical analysis widget
+    ├── SignalEngine.jsx       # AI signal generation
+    ├── MarketStructure.jsx    # Market structure analysis
+    ├── HeatmapPanel.jsx       # Bull/bear heatmap
+    ├── SessionAnalysis.jsx    # Session tracking
+    ├── SentimentGauge.jsx     # Fear & greed gauge
+    ├── GoldNews.jsx           # Economic news feed
+    └── AlertsPanel.jsx        # Alert system
+```
 
-**Ritik Dixit** — [@kindercart01](mailto:kindercart01@gmail.com)
+## 📊 Data Sources
 
-## License
+| Feature | Source | Update Frequency |
+|---------|--------|-----------------|
+| Gold Price | fawazahmed0/currency-api | ~10s polling |
+| Live Ticker | TradingView Single Quote | Real-time |
+| Chart | TradingView Advanced Chart | Real-time |
+| Technical Analysis | TradingView TA Widget | Real-time |
+| News | TradingView Timeline | Real-time |
 
-MIT
+## ⚠️ Important Notes
+
+- Gold market is closed on weekends (Saturday/Sunday)
+- Price API provides daily rates; TradingView widgets show live intraday prices
+- Signal setups are framework-based — always confirm with TradingView Technical Analysis widget
+- This is an analysis tool, not financial advice

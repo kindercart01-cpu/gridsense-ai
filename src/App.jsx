@@ -1,164 +1,242 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { generateDashboardData, getActiveSession, PAIRS, TIMEFRAMES, PAIR_META, analyzeMarket } from './engine';
+import { useState, useEffect, useRef } from 'react';
+import { fetchGoldPrice, startPricePolling, getActiveSession, isMarketOpen } from './services/goldDataService';
+import { analyzeFromPrice } from './engine';
+import HeroSection from './components/HeroSection';
 import TradingViewChart from './components/TradingViewChart';
-import SignalTable from './components/SignalTable';
-import AlertsPanel from './components/AlertsPanel';
+import IndicatorsPanel from './components/IndicatorsPanel';
+import SignalEngine from './components/SignalEngine';
+import MarketStructure from './components/MarketStructure';
 import HeatmapPanel from './components/HeatmapPanel';
-import StatsBar from './components/StatsBar';
-import AnalyticsPanel from './components/AnalyticsPanel';
-import RiskRewardCalc from './components/RiskRewardCalc';
-import SignalMeter from './components/SignalMeter';
-import PopupNotification from './components/PopupNotification';
-import GoldStrategy from './components/GoldStrategy';
+import SessionAnalysis from './components/SessionAnalysis';
+import AlertsPanel from './components/AlertsPanel';
+import GoldNews from './components/GoldNews';
+import SentimentGauge from './components/SentimentGauge';
+import DxyGeopolitical from './components/DxyGeopolitical';
+import StrategyInsights from './components/StrategyInsights';
+
+const NAV_ITEMS = [
+  { id: 'hero', icon: '🏠', label: 'Overview' },
+  { id: 'chart', icon: '📈', label: 'Chart' },
+  { id: 'signals', icon: '🤖', label: 'Signals' },
+  { id: 'indicators', icon: '📊', label: 'Indicators' },
+  { id: 'structure', icon: '🏗️', label: 'Structure' },
+  { id: 'heatmap', icon: '🔥', label: 'Heatmap' },
+  { id: 'strategy', icon: '🎯', label: 'Strategy' },
+  { id: 'dxy', icon: '🌐', label: 'DXY/Geo' },
+  { id: 'sessions', icon: '🌍', label: 'Sessions' },
+  { id: 'news', icon: '📰', label: 'News' },
+  { id: 'alerts', icon: '🔔', label: 'Alerts' },
+];
 
 export default function App() {
-  const [activePair, setActivePair] = useState('XAUUSD');
-  const [activeTF, setActiveTF] = useState('1H');
-  const [data, setData] = useState(null);
-  const [alerts, setAlerts] = useState([]);
-  const [popup, setPopup] = useState(null);
+  const [price, setPrice] = useState(null);
+  const [prevPrice, setPrevPrice] = useState(null);
+  const [session, setSession] = useState(getActiveSession());
+  const [marketOpen, setMarketOpen] = useState(isMarketOpen());
   const [clock, setClock] = useState('');
-  const prevAlertsCount = useRef(0);
+  const [activeNav, setActiveNav] = useState('hero');
+  const [loading, setLoading] = useState(true);
 
-  const refreshData = useCallback(() => {
-    const d = generateDashboardData(activePair);
-    setData(d);
+  // Start price polling
+  useEffect(() => {
+    startPricePolling();
 
-    // Accumulate alerts (keep last 20)
-    setAlerts(prev => {
-      const newAlerts = d.alerts.filter(a => !prev.find(p => p.title === a.title));
-      const merged = [...newAlerts, ...prev].slice(0, 20);
-      // Show popup for high-confidence new alerts
-      if (newAlerts.length > 0 && newAlerts[0].confidence >= 85) {
-        setPopup(newAlerts[0]);
-        // Play alert sound
-        try {
-          const ctx = new (window.AudioContext || window.webkitAudioContext)();
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.frequency.value = 880;
-          osc.type = 'sine';
-          gain.gain.value = 0.08;
-          osc.start();
-          osc.stop(ctx.currentTime + 0.15);
-        } catch (e) { /* silent fail */ }
-        // Browser notification
-        if (Notification.permission === 'granted') {
-          new Notification('GridSense AI Alert', {
-            body: newAlerts[0].title + ' — ' + newAlerts[0].detail,
-            icon: '/vite.svg',
-          });
-        }
+    const fetchInitial = async () => {
+      const p = await fetchGoldPrice();
+      if (p) {
+        setPrice(p);
+        setPrevPrice(p);
+        setLoading(false);
+      } else {
+        setTimeout(() => setLoading(false), 3000);
       }
-      return merged;
-    });
-  }, [activePair]);
+    };
+    fetchInitial();
 
-  useEffect(() => {
-    refreshData();
-    const interval = setInterval(refreshData, 5000);
+    const interval = setInterval(async () => {
+      const p = await fetchGoldPrice();
+      if (p) {
+        setPrice(prev => {
+          if (prev) setPrevPrice(prev);
+          return p;
+        });
+      }
+      setSession(getActiveSession());
+      setMarketOpen(isMarketOpen());
+    }, 5000);
+
     return () => clearInterval(interval);
-  }, [refreshData]);
+  }, []);
 
+  // Clock
   useEffect(() => {
-    // Request notification permission
-    if ('Notification' in window && Notification.permission === 'default') {
-      Notification.requestPermission();
-    }
-    // Clock
     const tick = () => setClock(new Date().toLocaleTimeString('en-US', { hour12: false }));
     tick();
     const t = setInterval(tick, 1000);
     return () => clearInterval(t);
   }, []);
 
-  if (!data) return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', color: 'var(--accent-blue)' }}>Loading GridSense AI...</div>;
+  // Scroll spy
+  const mainRef = useRef(null);
+  useEffect(() => {
+    const el = mainRef.current;
+    if (!el) return;
+    const handleScroll = () => {
+      const sections = NAV_ITEMS.map(n => document.getElementById(n.id));
+      for (let i = sections.length - 1; i >= 0; i--) {
+        if (sections[i] && sections[i].getBoundingClientRect().top <= 120) {
+          setActiveNav(NAV_ITEMS[i].id);
+          break;
+        }
+      }
+    };
+    el.addEventListener('scroll', handleScroll, { passive: true });
+    return () => el.removeEventListener('scroll', handleScroll);
+  }, []);
 
-  const session = getActiveSession();
-  const activeAnalysis = data.activeSignals.find(s => s.tf === activeTF) || data.activeSignals[0];
-  const bestSignal = data.allSignals.reduce((best, s) => s.confidence > best.confidence ? s : best, data.allSignals[0]);
+  const scrollTo = (id) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const analysis = analyzeFromPrice(price);
+
+  if (loading) {
+    return (
+      <div className="loading-screen">
+        <div className="loading-spinner" />
+        <div className="loading-text">Loading GridSense AI Gold...</div>
+      </div>
+    );
+  }
 
   return (
-    <div className="app-layout">
-      {/* Navbar */}
-      <nav className="navbar">
-        <div className="navbar-brand">
-          <div className="logo-icon">GS</div>
-          <h1>GridSense AI</h1>
-          <span className="badge">LIVE</span>
-        </div>
-        <div className="navbar-center">
-          {PAIRS.map(p => (
-            <button key={p} className={`nav-pair-btn ${activePair === p ? 'active' : ''}`} onClick={() => setActivePair(p)}>{p}</button>
+    <div className="app-root">
+      {/* Sidebar */}
+      <aside className="sidebar">
+        <div className="sidebar-logo" onClick={() => scrollTo('hero')}>GS</div>
+        <nav className="sidebar-nav">
+          {NAV_ITEMS.map(item => (
+            <button
+              key={item.id}
+              className={`sidebar-btn ${activeNav === item.id ? 'active' : ''}`}
+              onClick={() => scrollTo(item.id)}
+              title={item.label}
+            >
+              {item.icon}
+            </button>
           ))}
-        </div>
-        <div className="navbar-right">
-          <div className="live-indicator">
-            <span className="live-dot"></span>
-            <span>{session.name} Session</span>
+        </nav>
+      </aside>
+
+      {/* Main Scrollable Content */}
+      <main className="main-scroll" ref={mainRef}>
+        {/* Navbar */}
+        <nav className="navbar">
+          <div className="navbar-left">
+            <span className="navbar-title">GridSense AI Gold</span>
+            <span className="live-badge">
+              <span className="live-dot" />
+              LIVE
+            </span>
           </div>
-          <span className="clock">{clock}</span>
-        </div>
-      </nav>
-
-      {/* Main Content */}
-      <div className="main-content">
-        <div className="left-panel">
-          {/* Mobile Pair Selector — visible only on mobile */}
-          <div className="mobile-pair-selector">
-            {PAIRS.map(p => (
-              <button key={p} className={`nav-pair-btn ${activePair === p ? 'active' : ''}`} onClick={() => setActivePair(p)}>{p}</button>
-            ))}
+          <div className="navbar-right">
+            <span className="session-pill" style={{ color: session.color, background: `${session.color}15`, borderColor: `${session.color}30` }}>
+              {session.name} Session
+            </span>
+            <span className="clock">{clock}</span>
           </div>
+        </nav>
 
-          {/* Stats Bar */}
-          <StatsBar analysis={activeAnalysis} session={session} />
+        {/* Sections */}
+        <div className="sections">
 
-          {/* TradingView Chart */}
-          <TradingViewChart pair={activePair} />
+          {/* 1. Hero — Live Price + Key Metrics */}
+          <section id="hero">
+            <HeroSection
+              price={price}
+              prevPrice={prevPrice}
+              session={session}
+              marketOpen={marketOpen}
+              spread={analysis?.spread}
+              volatility={analysis?.volatility}
+              confidence={marketOpen ? 72 : 0}
+              bias={marketOpen ? 'WAIT' : 'WAIT'}
+            />
+          </section>
 
-          {/* Timeframe Tabs + Signal Table */}
-          <div className="card">
-            <div className="card-header">
-              <h2><span className="icon">📊</span> Multi-Timeframe Analysis — {activePair}</h2>
+          <div className="section-divider" />
+
+          {/* 2. Chart — TradingView Live */}
+          <section id="chart">
+            <TradingViewChart timeframe="1H" />
+          </section>
+
+          <div className="section-divider" />
+
+          {/* 3. AI Signal Engine */}
+          <section id="signals">
+            <SignalEngine price={price} session={session} />
+          </section>
+
+          <div className="section-divider" />
+
+          {/* 4. Technical Indicators + Sentiment */}
+          <section id="indicators">
+            <div className="two-col">
+              <IndicatorsPanel />
+              <SentimentGauge session={session} />
             </div>
-            <div className="card-body">
-              <div className="tf-tabs">
-                {TIMEFRAMES.map(tf => (
-                  <button key={tf} className={`tf-tab ${activeTF === tf ? 'active' : ''}`} onClick={() => setActiveTF(tf)}>{tf}</button>
-                ))}
-                <button className={`tf-tab ${activeTF === 'ALL' ? 'active' : ''}`} onClick={() => setActiveTF('ALL')}>ALL</button>
+          </section>
+
+          <div className="section-divider" />
+
+          {/* 5. Market Structure — S/R, Zones, Levels */}
+          <section id="structure">
+            <MarketStructure price={price} session={session} />
+          </section>
+
+          <div className="section-divider" />
+
+          {/* 6. Market Heatmap */}
+          <section id="heatmap">
+            <HeatmapPanel volatility={analysis?.volatility} session={session} />
+          </section>
+
+          <div className="section-divider" />
+
+          {/* 7. Strategy Insights — Gold Scalping */}
+          <section id="strategy">
+            <StrategyInsights price={price} session={session} />
+          </section>
+
+          <div className="section-divider" />
+
+          {/* 8. DXY & Geopolitical Impact */}
+          <section id="dxy">
+            <DxyGeopolitical />
+          </section>
+
+          <div className="section-divider" />
+
+          {/* 9. Session Analysis */}
+          <section id="sessions">
+            <SessionAnalysis />
+          </section>
+
+          <div className="section-divider" />
+
+          {/* 10. News + Alerts */}
+          <section id="news">
+            <div className="two-col">
+              <GoldNews />
+              <div id="alerts">
+                <AlertsPanel />
               </div>
-              <SignalTable signals={activeTF === 'ALL' ? data.activeSignals : data.activeSignals.filter(s => s.tf === activeTF)} />
             </div>
-          </div>
+          </section>
 
-          {/* Gold Strategy */}
-          {activePair === 'XAUUSD' && <GoldStrategy analysis={activeAnalysis} session={session} />}
         </div>
-
-        <div className="right-panel">
-          {/* AI Analytics */}
-          <AnalyticsPanel analysis={activeAnalysis} />
-
-          {/* Signal Meter */}
-          <SignalMeter analysis={activeAnalysis} />
-
-          {/* Heatmap */}
-          <HeatmapPanel heatmap={data.heatmap} onSelect={setActivePair} />
-
-          {/* Risk/Reward Calculator */}
-          <RiskRewardCalc analysis={activeAnalysis} />
-
-          {/* Alerts */}
-          <AlertsPanel alerts={alerts} />
-        </div>
-      </div>
-
-      {/* Popup Notification */}
-      {popup && <PopupNotification alert={popup} onClose={() => setPopup(null)} />}
+      </main>
     </div>
   );
 }
