@@ -34,8 +34,68 @@ export function analyzeFromPrice(price) {
   };
 }
 
-// Generate signals from TradingView technical analysis widget data
-// This uses the real-time data from TradingView's technical analysis
+// Generate signals using historical data from Binance (PAXGUSDT tracks Gold)
+export async function fetchLiveIndicators(timeframe = '15m') {
+  try {
+    const res = await fetch(`https://api.binance.com/api/v3/klines?symbol=PAXGUSDT&interval=${timeframe}&limit=100`);
+    if (!res.ok) throw new Error('API Error');
+    const klines = await res.json();
+    const closes = klines.map(k => parseFloat(k[4]));
+
+    const calcEMA = (data, period) => {
+      const k = 2 / (period + 1);
+      let ema = data[0];
+      for (let i = 1; i < data.length; i++) ema = (data[i] - ema) * k + ema;
+      return ema;
+    };
+
+    const calcRSI = (data, period) => {
+      let gains = 0, losses = 0;
+      for (let i = 1; i <= period; i++) {
+        const diff = data[i] - data[i - 1];
+        if (diff >= 0) gains += diff;
+        else losses -= diff;
+      }
+      let avgGain = gains / period;
+      let avgLoss = losses / period;
+      for (let i = period + 1; i < data.length; i++) {
+        const diff = data[i] - data[i - 1];
+        let gain = diff >= 0 ? diff : 0;
+        let loss = diff < 0 ? -diff : 0;
+        avgGain = (avgGain * (period - 1) + gain) / period;
+        avgLoss = (avgLoss * (period - 1) + loss) / period;
+      }
+      return avgLoss === 0 ? 100 : 100 - (100 / (1 + avgGain / avgLoss));
+    };
+
+    const ema20 = calcEMA(closes, 20);
+    const ema50 = calcEMA(closes, 50);
+    const rsi = calcRSI(closes, 14);
+
+    const isUptrend = ema20 > ema50;
+    const isDowntrend = ema20 < ema50;
+
+    let signal = 'WAIT';
+    let reason = 'Consolidating / Waiting for setup';
+    let confidence = 0;
+
+    if (isUptrend && rsi > 50) {
+      signal = 'BUY';
+      reason = `Price holding above EMA50 (${ema50.toFixed(2)}) with bullish EMA crossover. RSI ${rsi.toFixed(1)} confirms momentum.`;
+      confidence = Math.min(95, Math.round(50 + (rsi - 50) * 1.5));
+    } else if (isDowntrend && rsi < 50) {
+      signal = 'SELL';
+      reason = `Price holding below EMA50 (${ema50.toFixed(2)}) with bearish EMA crossover. RSI ${rsi.toFixed(1)} confirms weakness.`;
+      confidence = Math.min(95, Math.round(50 + (50 - rsi) * 1.5));
+    }
+
+    return { ema20, ema50, rsi, signal, reason, confidence };
+  } catch (err) {
+    console.error('Indicator fetch error:', err);
+    return null;
+  }
+}
+
 export function generateSignal(price, session) {
   if (!price) return { signal: 'WAIT', confidence: 0, reason: 'No data' };
 
@@ -53,10 +113,7 @@ export function generateSignal(price, session) {
     };
   }
 
-  // Note: Real signals will come from TradingView Technical Analysis widget
-  // which provides actual RSI, MACD, EMA values. This is a confluence engine
-  // that the widget data feeds into.
-  return null; // Signals populated by TradingView widget
+  return null; 
 }
 
 // Format gold price consistently

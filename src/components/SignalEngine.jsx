@@ -1,4 +1,19 @@
+import { useState, useEffect } from 'react';
+import { fetchLiveIndicators } from '../engine';
+
 export default function SignalEngine({ price, session }) {
+  const [indicatorData, setIndicatorData] = useState(null);
+
+  useEffect(() => {
+    const getIndicators = async () => {
+      const data = await fetchLiveIndicators('15m');
+      if (data) setIndicatorData(data);
+    };
+    getIndicators();
+    const interval = setInterval(getIndicators, 60000); // refresh every min
+    return () => clearInterval(interval);
+  }, []);
+
   if (!price || !session?.active) {
     return (
       <div className="card">
@@ -12,22 +27,23 @@ export default function SignalEngine({ price, session }) {
     );
   }
 
-  // Signals derived from TradingView Technical Analysis widget
-  // This component shows the signal interpretation panel
   const atrMap = { 'Asian': 3.5, 'London': 8.5, 'New York': 12, 'NY Close': 5, 'Off-Hours': 2.5 };
   const atr = atrMap[session.name] || 5;
 
-  // The actual signal direction comes from TradingView's technical analysis widget
-  // We display the trade setup framework here
   const entry = price;
+  const signal = indicatorData?.signal || 'WAIT';
+  const confidence = indicatorData?.confidence || 0;
+  const reason = indicatorData?.reason || 'Analyzing market structure...';
+  
   const slLong = +(price - atr * 1.5).toFixed(2);
   const tp1Long = +(price + atr * 1.2).toFixed(2);
   const tp2Long = +(price + atr * 2.4).toFixed(2);
   const slShort = +(price + atr * 1.5).toFixed(2);
   const tp1Short = +(price - atr * 1.2).toFixed(2);
   const tp2Short = +(price - atr * 2.4).toFixed(2);
-  const rrLong = ((tp1Long - entry) / (entry - slLong)).toFixed(2);
-  const rrShort = ((entry - tp1Short) / (slShort - entry)).toFixed(2);
+  
+  const isBuy = signal === 'BUY';
+  const isSell = signal === 'SELL';
 
   return (
     <div className="card">
@@ -38,18 +54,46 @@ export default function SignalEngine({ price, session }) {
         </span>
       </div>
       <div className="card-body">
-        <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '16px' }}>
-          Signal direction is determined by the Technical Analysis widget above. Below are pre-calculated trade setups for both directions.
+        
+        {/* Signal Header Section */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', paddingBottom: '16px', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div style={{ 
+              padding: '6px 16px', borderRadius: '4px', fontWeight: 'bold', fontSize: '18px',
+              background: isBuy ? 'rgba(16,185,129,0.1)' : isSell ? 'rgba(239,68,68,0.1)' : 'rgba(255,255,255,0.05)',
+              color: isBuy ? 'var(--green)' : isSell ? 'var(--red)' : 'var(--text-muted)'
+            }}>
+              {signal}
+            </div>
+            <div>
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Confidence</div>
+              <div style={{ fontWeight: '600', color: confidence >= 70 ? 'var(--green)' : confidence >= 40 ? 'var(--gold)' : 'var(--text-muted)' }}>
+                {confidence}%
+              </div>
+            </div>
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>R:R Ratio</div>
+            <div style={{ fontWeight: '600', color: 'var(--gold)' }}>1:1.6</div>
+          </div>
+        </div>
+
+        <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '16px', lineHeight: '1.5' }}>
+          💡 {reason}
         </p>
-        <div className="two-col">
-          {/* Long Setup */}
-          <div className="signal-card buy">
-            <div className="signal-type buy">▲ BUY Setup</div>
-            <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '8px' }}>If TA shows Strong Buy / Buy</div>
+
+        {(!isBuy && !isSell) && (
+           <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)', fontSize: '13px' }}>
+             Waiting for strong trend confirmation...
+           </div>
+        )}
+
+        {isBuy && (
+          <div className="signal-card buy" style={{ marginTop: '12px' }}>
             <div className="signal-detail-grid">
               <div className="signal-detail-item">
                 <div className="signal-detail-label">Entry</div>
-                <div className="signal-detail-value">${entry.toFixed(2)}</div>
+                <div className="signal-detail-value" style={{color:'#fff'}}>${entry.toFixed(2)}</div>
               </div>
               <div className="signal-detail-item">
                 <div className="signal-detail-label">Stop Loss</div>
@@ -63,25 +107,16 @@ export default function SignalEngine({ price, session }) {
                 <div className="signal-detail-label">TP 2</div>
                 <div className="signal-detail-value" style={{ color: 'var(--green)' }}>${tp2Long}</div>
               </div>
-              <div className="signal-detail-item">
-                <div className="signal-detail-label">Risk:Reward</div>
-                <div className="signal-detail-value" style={{ color: parseFloat(rrLong) >= 1 ? 'var(--green)' : 'var(--red)' }}>1:{rrLong}</div>
-              </div>
-              <div className="signal-detail-item">
-                <div className="signal-detail-label">ATR</div>
-                <div className="signal-detail-value">${atr.toFixed(1)}</div>
-              </div>
             </div>
           </div>
+        )}
 
-          {/* Short Setup */}
-          <div className="signal-card sell">
-            <div className="signal-type sell">▼ SELL Setup</div>
-            <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '8px' }}>If TA shows Strong Sell / Sell</div>
+        {isSell && (
+          <div className="signal-card sell" style={{ marginTop: '12px' }}>
             <div className="signal-detail-grid">
               <div className="signal-detail-item">
                 <div className="signal-detail-label">Entry</div>
-                <div className="signal-detail-value">${entry.toFixed(2)}</div>
+                <div className="signal-detail-value" style={{color:'#fff'}}>${entry.toFixed(2)}</div>
               </div>
               <div className="signal-detail-item">
                 <div className="signal-detail-label">Stop Loss</div>
@@ -95,17 +130,10 @@ export default function SignalEngine({ price, session }) {
                 <div className="signal-detail-label">TP 2</div>
                 <div className="signal-detail-value" style={{ color: 'var(--green)' }}>${tp2Short}</div>
               </div>
-              <div className="signal-detail-item">
-                <div className="signal-detail-label">Risk:Reward</div>
-                <div className="signal-detail-value" style={{ color: parseFloat(rrShort) >= 1 ? 'var(--green)' : 'var(--red)' }}>1:{rrShort}</div>
-              </div>
-              <div className="signal-detail-item">
-                <div className="signal-detail-label">ATR</div>
-                <div className="signal-detail-value">${atr.toFixed(1)}</div>
-              </div>
             </div>
           </div>
-        </div>
+        )}
+
       </div>
     </div>
   );

@@ -20,7 +20,7 @@ function TradingViewChart({ timeframe = '1H' }) {
       interval: TF_MAP[activeTF] || '60',
       timezone: 'Etc/UTC',
       theme: 'dark',
-      style: '1',
+      style: '0',
       locale: 'en',
       backgroundColor: 'rgba(6, 8, 13, 1)',
       gridColor: 'rgba(212, 175, 55, 0.03)',
